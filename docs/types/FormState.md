@@ -44,6 +44,46 @@ boolean
 
 `true` if the form values are different from the values it was last submitted with. `false` otherwise. Comparison is done with shallow-equals.
 
+## `draftStatus`
+
+```ts
+DraftStatus
+```
+
+The current draft lifecycle status: `empty`, `restored`, `saved`, `conflict`, `cleared`, `corrupt`, or `error`. See the [draft persistence guide](../draft-persistence.md).
+
+## `draftGeneration`
+
+```ts
+number
+```
+
+The draft generation held by this form instance. A stale generation write is rejected and sets `draftConflict` to `true`.
+
+## `draftConflict`
+
+```ts
+boolean
+```
+
+`true` when another tab or instance advanced the shared draft generation and this instance's write was abandoned.
+
+## `draftRemoteGeneration`
+
+```ts
+number | undefined
+```
+
+The newer generation observed in browser storage during a conflict or remote storage event.
+
+## `draftSavedAt`
+
+```ts
+number | undefined
+```
+
+The timestamp of the latest accepted draft write or clear tombstone.
+
 ## `error`
 
 ```ts

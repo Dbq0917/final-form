@@ -1,3 +1,5 @@
+import type { DraftConfig, DraftStatus } from "./draft";
+
 export type Subscription = { [key: string]: boolean | undefined };
 export type Subscriber<V> = (value: V) => void;
 export type IsEqual = (a: any, b: any) => boolean;
@@ -15,6 +17,10 @@ export interface FormSubscription extends Subscription {
   dirtyFields?: boolean;
   dirtyFieldsSinceLastSubmit?: boolean;
   dirtySinceLastSubmit?: boolean;
+  draftConflict?: boolean;
+  draftGeneration?: boolean;
+  draftSavedAt?: boolean;
+  draftStatus?: boolean;
   modifiedSinceLastSubmit?: boolean;
   error?: boolean;
   errors?: boolean;
@@ -45,6 +51,11 @@ export interface FormState<
   dirtyFields?: { [key: string]: boolean };
   dirtyFieldsSinceLastSubmit?: { [key: string]: boolean };
   dirtySinceLastSubmit?: boolean;
+  draftConflict?: boolean;
+  draftGeneration?: number;
+  draftRemoteGeneration?: number;
+  draftSavedAt?: number;
+  draftStatus?: DraftStatus;
   error?: any;
   errors?: ValidationErrors;
   hasSubmitErrors?: boolean;
@@ -381,6 +392,7 @@ export interface Config<
   validateOnBlur?: boolean;
   callbackScheduler?: (callback: () => void) => void;
   ignoreUnregister?: boolean;
+  draft?: DraftConfig<FormValues>;
 }
 
 export type Decorator<
@@ -393,4 +405,4 @@ export type StateFilter<T> = (
   previousState: T | undefined,
   subscription: Subscription,
   force: boolean
-) => T | undefined; 
+) => T | undefined;

@@ -34,6 +34,16 @@ boolean
 
 If `true`, the value of a field will be destroyed when that field is unregistered. Defaults to `false`. Can be useful when creating dynamic forms where only form values displayed need be submitted.
 
+## `draft`
+
+```ts
+DraftConfig<FormValues>
+```
+
+Optional.
+
+Enables local draft persistence, legacy draft migration, corrupt-data quarantine, and generation coordination across tabs. The only required option is `key`; `storage`, `eventTarget`, `now`, and lifecycle callbacks can be injected. See the [draft persistence guide](../draft-persistence.md) for the record format, state fields, tombstones, and conflict behavior.
+
 ## `initialValues`
 
 ```ts

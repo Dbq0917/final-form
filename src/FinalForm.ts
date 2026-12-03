@@ -32,6 +32,12 @@ import {
   DebugFunction,
 } from "./types";
 import { FORM_ERROR, ARRAY_ERROR } from "./constants";
+import {
+  createDraftCoordinator,
+  type DraftCoordinator,
+  type DraftSnapshot,
+  type DraftWriteResult,
+} from "./draft";
 export { version } from "./version";
 
 export const configOptions: ConfigKey[] = [
@@ -181,6 +187,7 @@ function createForm<
     validateOnBlur,
     callbackScheduler,
     ignoreUnregister,
+    draft: draftConfig,
   } = config;
   if (!onSubmit) {
     throw new Error("No onSubmit function specified");
@@ -209,6 +216,31 @@ function createForm<
     lastFormState: undefined,
   };
   let inBatch = 0;
+  let draftCoordinator: DraftCoordinator<FormValues> | undefined;
+  let draftSnapshot: DraftSnapshot | undefined;
+  const restoredDraftTouched: Record<string, boolean> = {};
+
+  if (draftConfig?.key) {
+    draftCoordinator = createDraftCoordinator<FormValues>({
+      ...draftConfig,
+      onSnapshot: (snapshot) => {
+        draftSnapshot = snapshot;
+        draftConfig.onSnapshot?.(snapshot);
+      },
+      onRemoteChange: (snapshot) => {
+        draftConfig.onRemoteChange?.(snapshot);
+        notifyFormListeners();
+      },
+    });
+    const draftLoadResult = draftCoordinator.load();
+    if (draftLoadResult.outcome === "draft" && draftLoadResult.record) {
+      state.formState.values = {
+        ...(state.formState.values as Record<string, any>),
+        ...draftLoadResult.record.values,
+      } as FormValues;
+      Object.assign(restoredDraftTouched, draftLoadResult.record.touched);
+    }
+  }
   let validationPaused = false;
   let validationBlocked = false;
   let preventNotificationWhileValidationPaused = false;
@@ -695,6 +727,13 @@ function createForm<
       lastFormState && shallowEqual(lastFormState.visited, visited)
         ? lastFormState.visited
         : visited;
+    if (draftCoordinator && draftSnapshot) {
+      nextFormState.draftStatus = draftSnapshot.status;
+      nextFormState.draftGeneration = draftSnapshot.generation;
+      nextFormState.draftConflict = draftSnapshot.conflict;
+      nextFormState.draftSavedAt = draftSnapshot.lastSavedAt;
+      nextFormState.draftRemoteGeneration = draftSnapshot.remoteGeneration;
+    }
     return lastFormState && shallowEqual(lastFormState, nextFormState)
       ? lastFormState
       : nextFormState;
@@ -750,6 +789,24 @@ function createForm<
         state.fields[name].beforeSubmit() === false,
     );
 
+  const collectDraftTouched = (): Record<string, boolean> =>
+    Object.keys(state.fields).reduce((result, name) => {
+      if (state.fields[name].touched) {
+        result[name] = true;
+      }
+      return result;
+    }, {} as Record<string, boolean>);
+
+  const persistDraft = (): DraftWriteResult | undefined =>
+    draftCoordinator?.save(
+      state.formState.values as FormValues,
+      collectDraftTouched(),
+    );
+
+  const clearDraft = (
+    reason: "submit" | "reset" | "clear" = "clear",
+  ): DraftWriteResult | undefined => draftCoordinator?.clear(reason);
+
   const afterSubmit = (): void =>
     Object.keys(state.fields).forEach(
       (name) =>
@@ -786,6 +843,7 @@ function createForm<
           active: false,
           touched: true,
         };
+        persistDraft();
         if (validateOnBlur) {
           runValidation(name as string, () => {
             notifyFieldListeners(undefined);
@@ -811,6 +869,7 @@ function createForm<
             modifiedSinceLastSubmit: !!formState.lastSubmittedValues,
           };
         }
+        persistDraft();
         if (validateOnBlur) {
           notifyFieldListeners(undefined);
           notifyFormListeners();
@@ -973,6 +1032,9 @@ function createForm<
       field.asyncValidationCount = field.asyncValidationCount ?? 0;
       field.asyncValidationKey = field.asyncValidationKey ?? 0;
       state.fields[name as string] = field;
+      if (restoredDraftTouched[name as string]) {
+        field.touched = true;
+      }
       let haveValidator = false;
       const silent = fieldConfig && fieldConfig.silent;
       const isAsync = fieldConfig && fieldConfig.async;
@@ -1112,6 +1174,11 @@ function createForm<
       delete state.formState.submitErrors;
       delete state.formState.lastSubmittedValues;
       api.initialize((initialValues || {}) as InitialFormValues);
+      Object.keys(restoredDraftTouched).forEach((name) => {
+        delete restoredDraftTouched[name];
+      });
+      clearDraft("reset");
+      notifyFormListeners();
     },
 
     /**
@@ -1310,6 +1377,7 @@ function createForm<
           if (!resetWhileSubmitting) {
             formState.submitFailed = false;
             formState.submitSucceeded = true;
+            clearDraft("submit");
           }
           afterSubmit();
         }

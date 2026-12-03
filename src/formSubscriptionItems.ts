@@ -4,6 +4,10 @@ export default [
   "dirtyFields",
   "dirtyFieldsSinceLastSubmit",
   "dirtySinceLastSubmit",
+  "draftConflict",
+  "draftGeneration",
+  "draftSavedAt",
+  "draftStatus",
   "error",
   "errors",
   "hasSubmitErrors",
@@ -23,4 +27,4 @@ export default [
   "validating",
   "values",
   "visited",
-] as const; 
+] as const;
